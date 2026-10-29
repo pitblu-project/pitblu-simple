@@ -1,0 +1,27 @@
+[Unit]
+Description=Pitblu simple temperature dashboard
+Wants=network-online.target
+After=network-online.target pitblu-core.service
+
+[Service]
+Type=simple
+DynamicUser=yes
+WorkingDirectory=/opt/pitblu-simple
+EnvironmentFile=-/etc/pitblu-simple/environment
+ExecStart=/usr/bin/python3 /opt/pitblu-simple/pitblu_simple.py
+Restart=always
+RestartSec=3
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target
