@@ -50,6 +50,11 @@ installed core uses a different freshness policy, review this threshold before
 deployment. SSE reconnect uses 1–30 second exponential backoff and REST
 reconciliation; no replay is assumed. History continues to roll while offline.
 
+Charts always start at 0°C, with a padded, automatically sized upper limit.
+Below-zero samples remain unchanged in telemetry but fall outside the graph's
+display range. The horizontal axis keeps a rolling 60-minute window, with fixed
+15-minute clock ticks at `:00`, `:15`, `:30` and `:45` in the browser's local time.
+
 ## Local run
 
 ```

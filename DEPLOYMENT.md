@@ -87,3 +87,19 @@ reload. Its JSON file was confirmed mode 0600, and the name survived an actual
 service restart. The temporary capitalization change used for verification was
 restored. Deployed desktop/mobile screenshots were inspected. Core and pitblu-app
 remained active with unchanged process IDs and activation timestamps.
+
+## Chart axes — 30 October 2026
+
+Temperature axes now start at 0°C and auto-size only their upper limit, with
+headroom and no negative axis labels. Below-zero observations remain unchanged
+in telemetry and are clipped outside the graph's displayed range. Time retains
+the rolling 60-minute window with fixed 15-minute local clock ticks (`:00`,
+`:15`, `:30`, `:45`), shared across all four graphs.
+
+The browser suite passed at five viewport sizes, including zero, empty,
+negative-only, normal and high-temperature fixtures, clock tick stability as
+time advances, and existing editing/reconnection behaviours. Deployed LAN
+desktop/mobile checks verified all four zero baselines and quarter-hour labels;
+screenshots were inspected. Only the JavaScript asset was replaced, with its
+hash verified against source. The dashboard PID was unchanged, preserving
+in-memory history; core and pitblu-app remained active.

@@ -32,6 +32,34 @@ let browser;
     await page.screenshot({path:`artifacts/${name}.png`,fullPage:true});
     console.log(name, 'PASS');
   }
+  const axes = await page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.style.cssText = 'width:600px;height:200px'; document.body.append(canvas);
+    const context = canvas.getContext('2d');
+    let labels = [];
+    const fillText = context.fillText.bind(context);
+    context.fillText = (text, ...args) => { labels.push(text); fillText(text, ...args); };
+    const now = new Date(2026, 9, 30, 12, 7, 23).getTime() / 1000;
+    const capture = (points, time = now) => { labels = []; chart(canvas, points, time); return [...labels]; };
+    const result = {
+      empty:capture([]),
+      normal:capture([[now - 4, 25.4], [now, 26]]),
+      later:capture([[now - 4, 25.4], [now, 26]], now + 60),
+      zero:capture([[now, 0]]),
+      negative:capture([[now, -5]]),
+      hot:capture([[now, 300]])
+    };
+    canvas.remove(); return result;
+  });
+  for (const labels of Object.values(axes)) {
+    assert.equal(labels[0], '0.0', 'Temperature axis starts at zero');
+    assert.ok(labels.slice(0,3).every(text=>Number(text)>=0), 'No negative temperature ticks');
+    assert.ok(labels.slice(3).every(text=>['00','15','30','45'].includes(text.split(':')[1])), 'Clock ticks on quarter hours');
+  }
+  assert.deepEqual(axes.normal.slice(3), ['11:15','11:30','11:45','12:00']);
+  assert.deepEqual(axes.later.slice(3), axes.normal.slice(3), 'Clock tick values stay fixed as the window rolls');
+  assert.ok(Number(axes.normal[2]) > 26 && Number(axes.hot[2]) > 300, 'Auto range retains headroom');
+  console.log('zero baseline, nonnegative axes, padded upper range, fixed clock intervals: PASS');
   await page.route('**/api/state', route => route.fulfill({json:{status:'LIVE',now:Date.now()/1000,probes:[1,2,3,4].map(probe=>({probe,temperatureC:probe===1?-123.45:probe===2?null:probe*10,history:[]}))}}));
   await page.waitForFunction(()=>document.querySelector('output').textContent==='-123.5°C');
   assert.equal(await page.locator('output').nth(1).textContent(),'--.-°C');

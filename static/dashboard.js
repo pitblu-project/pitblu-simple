@@ -57,8 +57,8 @@ function chart(canvas, points, now) {
   const start = now - 3600;
   const visible = points.filter(p => p[0] >= start && p[0] <= now);
   const values = visible.filter(p => p[1] !== null).map(p => p[1]);
-  let low = values.length ? Math.min(...values) : 0, high = values.length ? Math.max(...values) : 100;
-  const pad = Math.max(1, (high - low) * .12); low -= pad; high += pad;
+  const low = 0;
+  const high = values.length ? Math.max(10, Math.ceil(Math.max(0, ...values) * 1.12 / 10) * 10) : 100;
   const x = t => left + (t - start) / 3600 * (right - left);
   const y = v => bottom - (v - low) / (high - low) * (bottom - top);
   ctx.font = '11px "Courier New", monospace'; ctx.lineWidth = 1;
@@ -67,11 +67,14 @@ function chart(canvas, points, now) {
     const yy = y(value); ctx.beginPath(); ctx.moveTo(left, yy); ctx.lineTo(right, yy); ctx.stroke();
     ctx.textAlign = 'right'; ctx.fillText(value.toFixed(1), left - 7, yy + 4);
   }
-  for (const fraction of [0, .5, 1]) {
-    const time = start + fraction * 3600;
-    ctx.textAlign = fraction === 0 ? 'left' : fraction === 1 ? 'right' : 'center';
-    ctx.fillText(new Date(time * 1000).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit', hour12:false}), x(time), h - 7);
+  const tickInterval = 15 * 60;
+  for (let time = Math.ceil(start / tickInterval) * tickInterval; time <= now; time += tickInterval) {
+    const label = new Date(time * 1000).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit', hour12:false});
+    const halfWidth = ctx.measureText(label).width / 2;
+    ctx.textAlign = 'center';
+    ctx.fillText(label, Math.max(left + halfWidth, Math.min(right - halfWidth, x(time))), h - 7);
   }
+  ctx.save(); ctx.beginPath(); ctx.rect(left, top, right - left, bottom - top); ctx.clip();
   ctx.strokeStyle = '#eee'; ctx.lineWidth = 1.25; ctx.beginPath(); let previous = null;
   for (const point of visible) {
     if (point[1] === null) { previous = null; continue; }
@@ -88,6 +91,7 @@ function chart(canvas, points, now) {
     if ((!before || before[1] === null || p[0] - before[0] >= 15) &&
         (!after || after[1] === null || after[0] - p[0] >= 15)) ctx.fillRect(x(p[0]) - 1, y(p[1]) - 1, 2, 2);
   }
+  ctx.restore();
 }
 function render() {
   const elapsed = (performance.now() - receivedAt) / 1000;
