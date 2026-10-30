@@ -3,6 +3,51 @@ const panels = [...document.querySelectorAll('section')];
 let state = null;
 let receivedAt = 0;
 const formatTemperature = value => typeof value === 'number' && Number.isFinite(value) ? `${value.toFixed(1)}°C` : '--.-°C';
+panels.forEach((panel, i) => {
+  const heading = panel.querySelector('h2');
+  const number = String(i + 1).padStart(2, '0');
+  const button = document.createElement('button');
+  button.className = 'probe-name'; button.type = 'button';
+  button.textContent = heading.textContent;
+  button.setAttribute('aria-label', `Rename probe ${number}`);
+  button.title = 'Click to rename';
+  const input = document.createElement('input');
+  input.className = 'name-editor'; input.type = 'text'; input.maxLength = 40;
+  input.setAttribute('aria-label', `Probe ${number} name`);
+  input.autocomplete = 'off'; input.hidden = true;
+  const message = document.createElement('span');
+  message.className = 'name-error'; message.setAttribute('role', 'status');
+  heading.replaceChildren(button, input, message);
+  let saving = false;
+  const close = () => { input.hidden = true; button.hidden = false; message.textContent = ''; };
+  button.addEventListener('click', () => {
+    input.value = state?.probes[i]?.name || button.textContent;
+    button.hidden = true; input.hidden = false;
+    message.textContent = ''; input.focus(); input.select();
+  });
+  async function save() {
+    if (saving || input.hidden) return;
+    saving = true; input.disabled = true; message.textContent = '';
+    try {
+      const response = await fetch(`/api/probes/${i + 1}/name`, {
+        method:'PUT', headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({name:input.value}), signal:AbortSignal.timeout(5000)
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Name could not be saved');
+      if (state) state.probes[i].name = result.name;
+      button.textContent = result.name; button.title = `${result.name} — click to rename`;
+      close(); button.focus();
+    } catch (error) {
+      message.textContent = error.name === 'TimeoutError' || error instanceof TypeError ? 'Could not save. Press Enter to retry.' : error.message;
+    } finally { saving = false; input.disabled = false; }
+  }
+  input.addEventListener('keydown', event => {
+    if (event.key === 'Enter') { event.preventDefault(); save(); }
+    if (event.key === 'Escape' && !saving) { event.preventDefault(); close(); button.focus(); }
+  });
+  input.addEventListener('blur', () => { if (!saving) save(); });
+});
 function chart(canvas, points, now) {
   const box = canvas.getBoundingClientRect(), ratio = window.devicePixelRatio || 1;
   canvas.width = Math.round(box.width * ratio); canvas.height = Math.round(box.height * ratio);
@@ -50,6 +95,10 @@ function render() {
   document.getElementById('connection').textContent = online ? state.status : 'OFFLINE';
   panels.forEach((panel, i) => {
     const probe = state?.probes[i];
+    const name = probe?.name || `PROBE ${String(i + 1).padStart(2, '0')}`;
+    const button = panel.querySelector('.probe-name');
+    button.textContent = name; button.title = `${name} — click to rename`;
+    panel.querySelector('canvas').setAttribute('aria-label', `${name} temperature history`);
     panel.querySelector('output').textContent = formatTemperature(online && state.status === 'LIVE' ? probe?.temperatureC : null);
     chart(panel.querySelector('canvas'), probe?.history || [], state ? state.now + elapsed : Date.now() / 1000);
   });

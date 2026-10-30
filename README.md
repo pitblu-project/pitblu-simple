@@ -6,6 +6,20 @@ no application login, settings, database, build step or cloud dependencies.
 
 Installed Pi URL and validation: [deployment record](DEPLOYMENT.md).
 
+Click a probe heading to rename it. Press Enter or click away to save, or Escape
+to cancel. Everyone viewing the page sees the shared name on the next update.
+Names accept up to 40 characters; saving an empty name restores `PROBE 01`–`04`.
+Names are dashboard labels only; the physical probe mapping remains unchanged.
+Any LAN viewer can edit them. Concurrent edits to one label use the last save.
+Save failures are shown inline and keep the editor open for retry.
+
+Names persist across browser reloads and service restarts in a small JSON file,
+not a database. Systemd stores it in `/var/lib/pitblu-simple/probe-names.json`
+using its protected state directory. Local runs use `data/probe-names.json`;
+`PITBLU_SIMPLE_NAMES_FILE` can override the path. Temperature history stays in
+memory. Updates preserve saved labels; a corrupt names file is left intact and
+reported at startup rather than silently reset.
+
 ## Architecture and core integration
 
 Python 3.11+ standard library server; static HTML/CSS/JavaScript Canvas frontend.
@@ -74,7 +88,7 @@ The systemd service uses an unprivileged dynamic user, starts after core/network
 is enabled at boot, and restarts after failure. It tolerates core starting later.
 The default listener is `0.0.0.0:8088`: use `http://<pi-lan-address>:8088` from a LAN
 browser. No firewall changes are made. This deliberately unauthenticated,
-read-only dashboard exposes temperatures to LAN clients; do not expose it to the
+dashboard exposes temperatures and editable labels to LAN clients; do not expose it to the
 internet. Installation does not restart or modify pitblu-core or pitblu-app.
 
 Operations:
@@ -87,7 +101,10 @@ sudo journalctl -u pitblu-simple -f
 Update: pull this repository, run tests, then rerun the installer. Uninstall:
 `sudo systemctl disable --now pitblu-simple`, remove only
 `/etc/systemd/system/pitblu-simple.service`, `/opt/pitblu-simple` and
-`/etc/pitblu-simple`, then `sudo systemctl daemon-reload`. Core and app data remain
+`/etc/pitblu-simple`, then `sudo systemctl daemon-reload`. Saved labels are retained
+under `/var/lib/pitblu-simple` (systemd may back this with `/var/lib/private`);
+remove that application's state separately only if you want to discard them.
+Core and app data remain
 untouched. Reboot acceptance must verify actual post-boot availability; enabling
 the unit alone does not prove a reboot test occurred.
 

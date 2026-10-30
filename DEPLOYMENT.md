@@ -70,3 +70,20 @@ sudo journalctl -u pitblu-simple -f
 
 The runtime contains no new Python package dependencies. See README.md for
 update, uninstall and general installation details.
+
+## Shared editable names — 30 October 2026
+
+Probe headings now support inline editing. Names are shared through the server's
+existing state polling, saved atomically in
+`/var/lib/pitblu-simple/probe-names.json` and preserved by systemd's protected
+`StateDirectory=pitblu-simple`. No database was added. Core remains read-only;
+labels do not change physical probe identity or numbering.
+
+All twelve backend tests passed locally and on the Pi. Browser checks covered
+two concurrent viewers, reload, Enter/blur save, Escape cancel, long names,
+failed-save feedback and default reset. On the deployed LAN dashboard, a name
+edited in a desktop browser appeared in a separate mobile browser and survived
+reload. Its JSON file was confirmed mode 0600, and the name survived an actual
+service restart. The temporary capitalization change used for verification was
+restored. Deployed desktop/mobile screenshots were inspected. Core and pitblu-app
+remained active with unchanged process IDs and activation timestamps.

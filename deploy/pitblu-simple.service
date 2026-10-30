@@ -6,6 +6,8 @@ After=network-online.target pitblu-core.service
 [Service]
 Type=simple
 DynamicUser=yes
+StateDirectory=pitblu-simple
+StateDirectoryMode=0700
 WorkingDirectory=/opt/pitblu-simple
 EnvironmentFile=-/etc/pitblu-simple/environment
 ExecStart=/usr/bin/python3 /opt/pitblu-simple/pitblu_simple.py

@@ -5,8 +5,10 @@ import json
 import logging
 import math
 import os
+import tempfile
 import threading
 import time
+import unicodedata
 from datetime import datetime
 from http.client import HTTPException
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -18,6 +20,57 @@ LOG = logging.getLogger("pitblu-simple")
 WINDOW = 3600
 FRESH = 15
 STATIC = Path(__file__).parent / "static"
+
+
+class ProbeNames:
+    """Shared dashboard labels, independent of core device configuration."""
+
+    def __init__(self, path=None):
+        self.path = Path(path) if path else None
+        self.lock = threading.Lock()
+        self.names = [f"PROBE {i:02}" for i in range(1, 5)]
+        if self.path and self.path.exists():
+            saved = json.loads(self.path.read_text(encoding="utf-8"))
+            if not isinstance(saved, list) or len(saved) != 4:
+                raise ValueError("Invalid probe names file")
+            self.names = [self.validate(i + 1, name) for i, name in enumerate(saved)]
+
+    @staticmethod
+    def validate(probe, name):
+        if not isinstance(name, str):
+            raise TypeError("Name must be text")
+        if len(name) > 40 or any(unicodedata.category(c).startswith("C") for c in name):
+            raise ValueError("Use up to 40 characters without control characters")
+        return name.strip() or f"PROBE {probe:02}"
+
+    def all(self):
+        with self.lock:
+            return list(self.names)
+
+    def set(self, probe, name):
+        if type(probe) is not int or not 1 <= probe <= 4:
+            raise ValueError("Unknown probe")
+        name = self.validate(probe, name)
+        with self.lock:
+            updated = list(self.names)
+            updated[probe - 1] = name
+            if self.path:
+                self.path.parent.mkdir(parents=True, exist_ok=True)
+                temporary = None
+                try:
+                    with tempfile.NamedTemporaryFile(
+                        mode="w", encoding="utf-8", dir=self.path.parent, delete=False
+                    ) as output:
+                        temporary = Path(output.name)
+                        json.dump(updated, output, ensure_ascii=False)
+                        output.flush()
+                        os.fsync(output.fileno())
+                    os.replace(temporary, self.path)
+                finally:
+                    if temporary and temporary.exists():
+                        temporary.unlink()
+            self.names = updated
+        return name
 
 
 def timestamp(value):
@@ -184,11 +237,68 @@ class Core:
                 delay = min(delay * 2, 30)
 
 
-def handler(state):
+def handler(state, names=None):
+    names = names if names is not None else ProbeNames()
+
     class Handler(BaseHTTPRequestHandler):
+        def do_PUT(self):
+            parts = self.path.split("/")
+            if (
+                len(parts) != 5
+                or parts[1:3] != ["api", "probes"]
+                or parts[4] != "name"
+                or parts[3] not in ("1", "2", "3", "4")
+            ):
+                self.send_error(404)
+                return
+            origin = self.headers.get("Origin")
+            host = self.headers.get("Host")
+            if origin and origin not in (f"http://{host}", f"https://{host}"):
+                self.respond(
+                    json.dumps({"error": "Same-origin requests required"}).encode(),
+                    "application/json",
+                    403,
+                )
+                return
+            try:
+                if (
+                    self.headers.get("Content-Type", "").split(";")[0]
+                    != "application/json"
+                ):
+                    raise ValueError("JSON required")
+                length = int(self.headers.get("Content-Length", "0"))
+                if not 1 <= length <= 1024:
+                    raise ValueError("Invalid request size")
+                payload = json.loads(self.rfile.read(length))
+                if not isinstance(payload, dict) or set(payload) != {"name"}:
+                    raise ValueError("Supply a name")
+                name = names.set(int(parts[3]), payload["name"])
+            except (ValueError, TypeError):
+                self.respond(
+                    json.dumps(
+                        {"error": "Use up to 40 characters without control characters"}
+                    ).encode(),
+                    "application/json",
+                    400,
+                )
+                return
+            except OSError:
+                self.respond(
+                    json.dumps(
+                        {"error": "Name could not be saved; try again"}
+                    ).encode(),
+                    "application/json",
+                    503,
+                )
+                return
+            self.respond(json.dumps({"name": name}).encode(), "application/json")
+
         def do_GET(self):
             if self.path == "/api/state":
-                body = json.dumps(state.snapshot(), allow_nan=False).encode()
+                snapshot = state.snapshot()
+                for probe, name in zip(snapshot["probes"], names.all(), strict=True):
+                    probe["name"] = name
+                body = json.dumps(snapshot, allow_nan=False).encode()
                 content_type = "application/json"
             elif self.path in ("/", "/dashboard.js", "/style.css"):
                 name = "index.html" if self.path == "/" else self.path[1:]
@@ -201,7 +311,10 @@ def handler(state):
             else:
                 self.send_error(404)
                 return
-            self.send_response(200)
+            self.respond(body, content_type)
+
+        def respond(self, body, content_type, status=200):
+            self.send_response(status)
             self.send_header("Content-Type", content_type + "; charset=utf-8")
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", "no-store")
@@ -225,6 +338,10 @@ def handler(state):
 def main():
     logging.basicConfig(level=logging.INFO)
     state = Telemetry(os.getenv("PITBLU_SIMPLE_DEVICE"))
+    directory = Path(os.getenv("STATE_DIRECTORY", str(Path(__file__).parent / "data")))
+    names = ProbeNames(
+        os.getenv("PITBLU_SIMPLE_NAMES_FILE", str(directory / "probe-names.json"))
+    )
     core = Core(
         state,
         os.getenv("PITBLU_CORE_URL", "http://127.0.0.1:8080"),
@@ -236,7 +353,7 @@ def main():
             os.getenv("PITBLU_SIMPLE_BIND", "0.0.0.0"),
             int(os.getenv("PITBLU_SIMPLE_PORT", "8088")),
         ),
-        handler(state),
+        handler(state, names),
     )
     LOG.info("Dashboard listening on port %s", server.server_port)
     server.serve_forever()
