@@ -20,6 +20,16 @@ let browser;
     await page.goto(`http://127.0.0.1:${port}`);
     await page.waitForFunction(() => document.querySelector('output').textContent !== '--.-°C');
     assert.equal(await page.locator('section').count(), 4);
+    assert.equal(await page.title(), 'PITBLU SIMPLE DASHBOARD');
+    assert.equal(await page.locator('h1').textContent(), 'PITBLU SIMPLE DASHBOARD');
+    assert.equal(await page.getByAltText('Pitblu', {exact:true}).evaluate(image => image.complete && image.naturalWidth > 0), true);
+    const header = await page.evaluate(() => {
+      const logo = document.querySelector('.brand-logo').getBoundingClientRect();
+      const title = document.querySelector('h1').getBoundingClientRect();
+      const status = document.querySelector('#connection').getBoundingClientRect();
+      return logo.right <= title.left && title.right <= status.left;
+    });
+    assert.equal(header, true, `${name}: header overlap`);
     const result = await page.evaluate(() => ({
       overflow: document.documentElement.scrollWidth > innerWidth,
       scroll: document.documentElement.scrollHeight > innerHeight,

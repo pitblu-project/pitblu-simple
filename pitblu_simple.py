@@ -300,13 +300,19 @@ def handler(state, names=None):
                     probe["name"] = name
                 body = json.dumps(snapshot, allow_nan=False).encode()
                 content_type = "application/json"
-            elif self.path in ("/", "/dashboard.js", "/style.css"):
+            elif self.path in (
+                "/",
+                "/dashboard.js",
+                "/style.css",
+                "/pitblu-header-logo.png",
+            ):
                 name = "index.html" if self.path == "/" else self.path[1:]
                 body = (STATIC / name).read_bytes()
                 content_type = {
                     "html": "text/html",
                     "js": "text/javascript",
                     "css": "text/css",
+                    "png": "image/png",
                 }[name.rsplit(".", 1)[1]]
             else:
                 self.send_error(404)
@@ -315,7 +321,11 @@ def handler(state, names=None):
 
         def respond(self, body, content_type, status=200):
             self.send_response(status)
-            self.send_header("Content-Type", content_type + "; charset=utf-8")
+            self.send_header(
+                "Content-Type",
+                content_type
+                + ("; charset=utf-8" if content_type != "image/png" else ""),
+            )
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", "no-store")
             self.send_header("X-Content-Type-Options", "nosniff")

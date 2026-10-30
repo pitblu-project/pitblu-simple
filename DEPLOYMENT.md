@@ -103,3 +103,17 @@ desktop/mobile checks verified all four zero baselines and quarter-hour labels;
 screenshots were inspected. Only the JavaScript asset was replaced, with its
 hash verified against source. The dashboard PID was unchanged, preserving
 in-memory history; core and pitblu-app remained active.
+
+## Header branding — 30 October 2026
+
+The page heading and browser title are now `PITBLU SIMPLE DASHBOARD`. The existing
+Pitblu header logo was copied unchanged from pitblu-app's
+`frontend/public/pitblu-header-logo.png` and is served locally as a PNG. No image
+generation, image modification or external asset dependency was introduced.
+
+All twelve backend tests passed locally and on the Pi. The full browser suite
+verified the logo, title and non-overlapping header at five viewport sizes.
+Deployed LAN browser checks passed at desktop, mobile and narrow mobile sizes,
+with no JavaScript errors or external requests. Screenshots were inspected.
+The dashboard service was restarted to enable its new image route, retaining
+saved probe names. Core and pitblu-app stayed active with unchanged PIDs.
