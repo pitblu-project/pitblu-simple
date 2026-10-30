@@ -1,0 +1,72 @@
+# Raspberry Pi deployment — 30 October 2026
+
+The dashboard is installed and reachable over the LAN:
+
+- URL: http://192.168.1.206:8088 (also http://192.168.1.202:8088).
+- Host: `pitblu`, Debian ARM64 Raspberry Pi, Python 3.13.5.
+- Runtime: `/opt/pitblu-simple`, source copy: `/home/john/pitblu-simple`.
+- Service: `pitblu-simple.service`, active/running and enabled at boot.
+- Identity: systemd dynamic, unprivileged `pitblu-simple` user.
+- Recovery: `Restart=always`, three-second restart delay.
+- Ordering: starts after network-online and pitblu-core; tolerates late core startup.
+- Configuration: `/etc/pitblu-simple/environment`, root-only directory 0700/file 0600.
+
+Core integration uses `http://127.0.0.1:8080`, its existing authorised application
+credential, and the registered device `igrill-v202-cd09`. Credentials were copied
+on the Pi directly between protected environment files, never into this repository
+or browser assets. Core configuration, credentials and device ownership were not
+changed. The only upstream requests are:
+
+- `GET /api/v1/events/stream` for SSE updates.
+- `GET /api/v1/devices` for discovery/validation.
+- `GET /api/v1/devices/igrill-v202-cd09/probes` for reconciliation.
+
+Core probe numbers 1–4 map to the four fixed panel positions. Each panel has a
+separate rolling, in-memory 60-minute history. Browser reload retains server-side
+history; service restart clears it.
+
+## Checks performed
+
+- All seven backend tests passed on the Pi using Python 3.13.5, including actual
+  HTTP/SSE fixture disconnect/reconnect, REST reconciliation, probe mapping,
+  timestamp ordering/deduplication, freshness, history rollover and refresh.
+- `systemd-analyze verify` accepted the service unit.
+- The Pi's `/api/state` reported an authenticated live core connection and four
+  stable probe positions.
+- A separate Windows LAN machine received HTTP 200 from the dashboard and read
+  its state API.
+- Headless Edge opened the actual deployed LAN dashboard at desktop 1440×900,
+  tablet 1024×768 and mobile 390×844 sizes. All four panels displayed safely;
+  no clipped temperatures, horizontal overflow, desktop scrolling, JavaScript
+  errors or external runtime requests were observed. Reload passed.
+- Desktop and mobile deployed screenshots were visually inspected. Earlier
+  isolated fixtures also validated graph rendering, missing readings, formatting
+  and automatic browser connection recovery at five viewport sizes.
+- Deliberately terminating only the dashboard's main process caused systemd to
+  restart it with a new PID and restore its live core connection automatically.
+- pitblu-core and pitblu-app remained active with unchanged PIDs and service
+  activation timestamps throughout deployment and recovery testing.
+
+## Deferred acceptance
+
+The iGrill was in core reconnect backoff with no probe readings during deployment.
+John chose to deploy now and verify live probes later. No real temperature was
+observed or claimed; production displays `--.-°C` and empty graphs, without fixture
+data. Power on the registered iGrill with probes attached, leave it in range of
+the Pi, and confirm each panel updates and its graph grows. Refresh, then unplug
+and reconnect a probe to verify clearing, gaps and recovery with real hardware.
+
+The unit is enabled at boot and its dependency ordering is verified. The Pi was
+not rebooted, to avoid interrupting existing services; actual post-reboot startup
+remains a check for the next suitable maintenance window.
+
+## Operations
+
+```
+sudo systemctl restart pitblu-simple
+sudo systemctl status pitblu-simple --no-pager
+sudo journalctl -u pitblu-simple -f
+```
+
+The runtime contains no new Python package dependencies. See README.md for
+update, uninstall and general installation details.

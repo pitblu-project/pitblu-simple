@@ -4,6 +4,8 @@ Four fixed Celsius probe instruments and rolling 60-minute graphs for a Weber
 iGrill 2 already managed by pitblu-core. Black background, white Courier text,
 no application login, settings, database, build step or cloud dependencies.
 
+Installed Pi URL and validation: [deployment record](DEPLOYMENT.md).
+
 ## Architecture and core integration
 
 Python 3.11+ standard library server; static HTML/CSS/JavaScript Canvas frontend.
