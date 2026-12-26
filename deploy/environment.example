@@ -1,5 +1,0 @@
-PITBLU_CORE_URL=http://127.0.0.1:8080
-# Set a core token here only if required. Never commit this file with real secrets.
-# PITBLU_CORE_TOKEN=
-# PITBLU_SIMPLE_DEVICE=registered-device-id
-PITBLU_SIMPLE_PORT=8088

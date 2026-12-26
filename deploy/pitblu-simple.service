@@ -1,29 +1,36 @@
 [Unit]
-Description=Pitblu simple temperature dashboard
-Wants=network-online.target
+Description=Pitblu Simple dashboard
 After=network-online.target pitblu-core.service
+Wants=network-online.target
 
 [Service]
-Type=simple
+Type=exec
 DynamicUser=yes
 StateDirectory=pitblu-simple
 StateDirectoryMode=0700
-WorkingDirectory=/opt/pitblu-simple
-EnvironmentFile=-/etc/pitblu-simple/environment
-ExecStart=/usr/bin/python3 /opt/pitblu-simple/pitblu_simple.py
-Restart=always
+WorkingDirectory=/opt/pitblu-simple/current
+Environment=PATH=/opt/pitblu-simple/runtime/bin:/usr/local/bin:/usr/bin:/bin
+Environment=PITBLU_DB=/var/lib/pitblu-simple/state.sqlite3
+Environment=PITBLU_LEGACY_NAMES=/var/lib/pitblu-simple/probe-names.json
+EnvironmentFile=/etc/pitblu-simple/app.env
+LoadCredential=core-token:/etc/pitblu-simple/core-token
+LoadCredential=operator-code:/etc/pitblu-simple/operator-code
+ExecStart=/usr/bin/env node /opt/pitblu-simple/current/server/index.mjs
+Restart=on-failure
 RestartSec=3
+TimeoutStopSec=20
+UMask=0077
 NoNewPrivileges=yes
 ProtectSystem=strict
 ProtectHome=yes
-PrivateTmp=yes
-PrivateDevices=yes
 ProtectKernelTunables=yes
 ProtectKernelModules=yes
 ProtectControlGroups=yes
+PrivateTmp=yes
+PrivateDevices=yes
 RestrictSUIDSGID=yes
-RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
-UMask=0077
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+CapabilityBoundingSet=
 
 [Install]
 WantedBy=multi-user.target

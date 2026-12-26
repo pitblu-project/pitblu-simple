@@ -1,0 +1,13 @@
+{
+  "id": "/",
+  "name": "Pitblu Simple",
+  "short_name": "Pitblu Simple",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#000c09",
+  "theme_color": "#00150f",
+  "icons": [
+    { "src": "/assets/simple-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/assets/simple-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
