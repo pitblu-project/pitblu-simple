@@ -25,9 +25,13 @@ npm start
 
 Open [hardware mode](http://127.0.0.1:8088/) or [demonstration mode](http://127.0.0.1:8088/?demo=1). Set `PITBLU_LOCAL_CONTROL=1` to enable writes for a loopback-only development server. The application does not need internet access at runtime.
 
-## Install and test
+## Raspberry Pi installation
 
-See [deployment and migration](DEPLOYMENT.md), [configuration](CONFIGURATION.md), and [asset notices](ASSET-LICENSES.md).
+Follow the [Raspberry Pi setup guide](DEPLOYMENT.md) to install pitblu-core, connect the iGrill, and start Pitblu Simple on your LAN. See [configuration](CONFIGURATION.md) for optional settings.
+
+## Tests
+
+[Asset and dependency notices](ASSET-LICENSES.md)
 
 ```sh
 npm run lint
