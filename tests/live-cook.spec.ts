@@ -77,7 +77,8 @@ test('two browsers share assignments, live cooking, alarms and recovery', async 
     await expect(page.getByRole('button', { name: 'Start cook' })).toBeVisible()
     expect(errors).toEqual([])
   } finally {
-    await follower.close()
+    // Stop both browser clients before closing their SSE server; an open page can reconnect during teardown.
+    await Promise.all([page.close(), follower.close()])
     if (app.server.listening) await app.close()
     await gateway.close()
     rmSync(directory, { recursive: true, force: true })
