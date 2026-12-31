@@ -1,0 +1,82 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: ['22.x', '24.x']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - name: Install Chromium for browser tests
+        run: npx playwright install --with-deps chromium
+      - name: Browser and synthetic gateway tests
+        run: npm run test:browser
+      - name: Check deployment scripts
+        run: |
+          for script in deploy/*.sh; do
+            bash -n "$script"
+          done
+      - name: Build and smoke-test release archive
+        run: |
+          version=$(node -p 'require("./package.json").version')
+          staging=$(mktemp -d "$RUNNER_TEMP/pitblu-simple.XXXXXXXX")
+          bash deploy/package.sh "$staging/release.tar.gz"
+          tar -xzf "$staging/release.tar.gz" -C "$staging"
+          cd "$staging/pitblu-simple-$version"
+          node --input-type=module - "$version" <<'JS'
+          import assert from 'node:assert/strict';
+          import { createApp } from './server/index.mjs';
+
+          const app = createApp({ HOST: '127.0.0.1', PORT: '0', PITBLU_DB: ':memory:',
+            PITBLU_CORE_URL: 'http://127.0.0.1:1' });
+          try {
+            await app.start();
+            const address = app.server.address();
+            assert.ok(address && typeof address !== 'string');
+            const url = `http://127.0.0.1:${address.port}`;
+            const response = await fetch(`${url}/`);
+            assert.equal(response.status, 200);
+            assert.match(await response.text(), /Pitblu Simple/i);
+            const state = await fetch(`${url}/api/state`);
+            assert.equal(state.status, 200);
+            const body = await state.json();
+            assert.equal(body.version, process.argv[2]);
+            assert.equal(body.probes.length, 4);
+          } finally {
+            if (app.server.listening) await app.close();
+          }
+          JS
+      - name: Audit production dependencies
+        if: matrix.node-version == '24.x'
+        run: npm audit --omit=dev
+      - name: Audit all dependencies (fail on high or critical severity)
+        if: matrix.node-version == '24.x'
+        run: npm audit --audit-level=high
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: failure()
+        with:
+          name: browser-test-results-node-${{ matrix.node-version }}
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 7
